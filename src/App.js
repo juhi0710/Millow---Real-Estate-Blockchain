@@ -26,9 +26,19 @@ function App() {
   const loadBlockchainData = async () => {
     const provider = new ethers.providers.Web3Provider(window.ethereum)
     setProvider(provider)
+    // Ensure wallet is connected
+    try { await provider.send('eth_requestAccounts', []); } catch {}
     const network = await provider.getNetwork()
+    const chainId = (network?.chainId ?? '').toString()
 
-    const realEstate = new ethers.Contract(config[network.chainId].realEstate.address, RealEstate, provider)
+    const netConfig = config[chainId]
+    if (!netConfig) {
+      console.error('Unsupported network or missing config for chainId', chainId)
+      alert(`No config for chainId ${chainId}. Make sure you're on Hardhat (31337) and deployments are updated in src/config.json.`)
+      return
+    }
+
+    const realEstate = new ethers.Contract(netConfig.realEstate.address, RealEstate, provider)
     const totalSupply = await realEstate.totalSupply()
     const homes = []
 
@@ -41,7 +51,7 @@ function App() {
 
     setHomes(homes)
 
-    const escrow = new ethers.Contract(config[network.chainId].escrow.address, Escrow, provider)
+    const escrow = new ethers.Contract(netConfig.escrow.address, Escrow, provider)
     setEscrow(escrow)
 
     window.ethereum.on('accountsChanged', async () => {
